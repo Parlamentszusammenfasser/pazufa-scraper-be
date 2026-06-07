@@ -21,6 +21,7 @@ from pazufa_scraper_be.pipelines.build_vorgang.rules import (
     ForwardMergeRule,
     TransformRule,
     apply_rules,
+    change_doktyp_to_protokoll_typ_transform_fn,
     change_urheber_to_abstract_ausschuss_transform_fn,
     get_change_abstract_transform_fn,
     get_change_urheber_transform_fn,
@@ -43,6 +44,19 @@ RULES = [
     DropRule(
         name="Drop Ausschussberatung '19/100' after Rejection for Vorgang 'V-435029'",
         when=lambda current: isinstance(current.pardok, APrDokument) and current.pardok.nr == "19/100" and current.pardok.vorgang.id == "V-435029",
+    ),
+    DropRule(
+        name="Drop Mitteilungen zur Kenntnisnahme for Vorgang 'V-443877'",
+        when=lambda current: (
+            isinstance(current.pardok, DrsDokument)
+            and current.pardok.typ in (DokTyp.MittlgKenntn, DokTyp.MittlgKenntn_Zwischenber, DokTyp.MittlgKenntn_Schlussber)
+            and current.pardok.vorgang.id == "V-443877"
+        ),
+    ),
+    ForwardMergeRule(
+        name="Merge Entschließungsanträge onto next Lesung for Vorgang 'V-443877'",
+        when=lambda current: isinstance(current.pardok, DrsDokument) and current.pardok.typ == DokTyp.Antr and current.pardok.vorgang.id == "V-443877",
+        merge_into=lambda _, target: isinstance(target.pardok, PlPrDokument) and target.pardok.typ in (DokTyp.Lesung_I, DokTyp.Lesung_II, DokTyp.Lesung_III),
     ),
     DropRule(
         name="Drop postponed Lesung",
