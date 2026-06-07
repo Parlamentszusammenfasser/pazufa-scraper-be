@@ -54,7 +54,7 @@ class FixAndAddUrls(StatsPipeline):
             raise ValueError(msg)
 
         for dokument in vorgang.dokumente:
-            # NOTE: We need to fix this that early.
+            # TODO: We need to fix this that early.
             # Using Rule is not possible because we already tried to download the incorrect URL.
             # We could change it and yield a new (changed) Item from a later stage
             if INCORRECT_URL_PART in str(dokument.lok_url):

@@ -30,7 +30,7 @@ from pazufa_scraper_be.pipelines import (
 # Arguments
 LOG_LEVEL = "INFO"
 
-WAHLPERIODE = 19
+WAHLPERIODE = 20
 
 API_TOKEN = os.environ.get("PAZUFA_API_TOKEN")
 API_URL = os.environ.get("PAZUFA_API_URL", "http://localhost:8080")
@@ -95,7 +95,7 @@ EXTENSIONS = {
 # Enable and configure HTTP caching (disabled by default)
 # See https://docs.scrapy.org/en/latest/topics/downloader-middleware.html#httpcache-middleware-settings
 HTTPCACHE_ENABLED = True
-HTTPCACHE_EXPIRATION_SECS = 60 * 60 * 24
+HTTPCACHE_EXPIRATION_SECS = 21 * 60 * 60 * 24
 HTTPCACHE_DIR = "httpcache"
 HTTPCACHE_IGNORE_HTTP_CODES = []
 HTTPCACHE_STORAGE = "scrapy.extensions.httpcache.FilesystemCacheStorage"
