@@ -53,6 +53,11 @@ RULES = [
             and current.pardok.vorgang.id == "V-443877"
         ),
     ),
+    TransformRule(
+        name="Change Doktyp of Ausschussprotokoll '19/34' (labeled as Beschlussempfehlung) to its Protokolltyp for Vorgang 'V-385500'",
+        when=lambda current: isinstance(current.pardok, APrDokument) and current.pardok.nr == "19/34" and current.pardok.vorgang.id == "V-385500",
+        transform_function=change_doktyp_to_protokoll_typ_transform_fn,
+    ),
     ForwardMergeRule(
         name="Merge Entschließungsanträge onto next Lesung for Vorgang 'V-443877'",
         when=lambda current: isinstance(current.pardok, DrsDokument) and current.pardok.typ == DokTyp.Antr and current.pardok.vorgang.id == "V-443877",

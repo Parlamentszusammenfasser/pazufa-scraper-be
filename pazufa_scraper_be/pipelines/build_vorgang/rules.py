@@ -4,9 +4,10 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pazufa_corelib.api_client.models import Autor
+from pazufa_corelib.api_client.models import Autor, Doktyp
 
 from pazufa_scraper_be.pardok import DrsDokument
+from pazufa_scraper_be.pardok.dokument import ProtokollTyp
 from pazufa_scraper_be.pipelines.build_vorgang.utils import DokumentContainer, get_ausschuss_from_beschlussempfehlung_abstract
 
 if TYPE_CHECKING:
@@ -49,6 +50,22 @@ def get_change_abstract_transform_fn(abstract: str) -> Callable[[DokumentContain
         current.pardok.abstract = abstract
 
     return _change_abstract_transform_fn
+
+
+_PROTOKOLL_TYP_DOKTYP_MAPPING: dict[ProtokollTyp, Doktyp] = {
+    ProtokollTyp.Beschluss: Doktyp.BESCHLUSSPROTOKOLL,
+    ProtokollTyp.Inhalt: Doktyp.INHALTSPROTOKOLL,
+    ProtokollTyp.Wort: Doktyp.REDEPROTOKOLL,
+}
+
+
+def change_doktyp_to_protokoll_typ_transform_fn(current: DokumentContainer) -> None:
+    """Change Doktyp of Ausschussprotokolle to the Protokolltyp in their link (``-bp``, ``-ip`` or ``-wp``). Other Dokumente stay unchanged."""
+    for dokument in current.pazufa:
+        for protokoll_typ, doktyp in _PROTOKOLL_TYP_DOKTYP_MAPPING.items():
+            if dokument.link.endswith(f"-{protokoll_typ}.pdf"):
+                dokument.typ = doktyp
+                break
 
 
 @dataclass
