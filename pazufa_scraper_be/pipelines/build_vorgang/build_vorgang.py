@@ -169,7 +169,6 @@ class BuildPaZuFaVorgang(CachePipeline, StatsPipeline):
             zp_start, zp_modifiziert = get_station_zeitpunkte(dok_container)
 
             station = Station(
-                api_id=uuid.uuid5(self.crawler.settings.get("SCRAPER_UUID"), f"Station-{vorgang.id}-{dok_container.pardok.id}"),
                 zp_start=zp_start,
                 zp_modifiziert=zp_modifiziert,
                 gremium=gremium,
@@ -187,7 +186,6 @@ class BuildPaZuFaVorgang(CachePipeline, StatsPipeline):
             if dok_container.pardok.abstract is not None and (
                 new_station := check_and_create_vote_outcome_station(station=station, dok_abstract=dok_container.pardok.abstract)
             ):
-                new_station.api_id = uuid.uuid5(self.crawler.settings.get("SCRAPER_UUID"), f"Station-{vorgang.id}-{new_station.typ}")
                 stationen.append(new_station)
 
         dokument = stationen[0].dokumente[0]
