@@ -6,7 +6,10 @@ from pazufa_corelib.cache import Cache as _Cache
 from pazufa_corelib.cache import FileSystemBackend, Value
 from pazufa_corelib.cache import Key as _Key
 
-from pazufa_scraper_be.constants import DOK_CACHE_HISTORY_SUB_DIR_PATH
+from pazufa_scraper_be.pardok.models import DokArt, Pdf
+
+_DOKUMENT_SUB_DIR = "dokument"
+_HISTORY_SUB_DIR = ".history"
 
 
 class Key(_Key):
@@ -66,9 +69,13 @@ class Cache(_Cache[FileSystemBackend]):
         summary_file.symlink_to(model_specific_summary_file.relative_to(summary_file.parent))
         self.backend.set_metadata(key=key, value_type=Value.TEXT, ttl=None)
 
+    def keys(self: Self) -> set[str]:
+        """Return the keys of all entries, including expired ones."""
+        return {file.stem.removeprefix(".") for file in self.backend.directory.glob(".*.metadata")}
+
     def reset(self: Self) -> None:
         """Reset Cache by moving all entries to subdirectory."""
-        history_dir = self.backend.directory / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = self.backend.directory / _HISTORY_SUB_DIR
         history_dir.mkdir(parents=True, exist_ok=True)
 
         existing = [int(p.name) for p in history_dir.iterdir() if p.is_dir() and p.name.isdigit()]
@@ -79,3 +86,27 @@ class Cache(_Cache[FileSystemBackend]):
         for file in self.backend.directory.iterdir():
             if file.is_file():
                 file.rename(version_dir / file.name)
+
+
+class DokumentCaches:
+    """Gives access to the caches of all PDFs. A PDF used by several Positionen or Vorgänge has one cache."""
+
+    def __init__(self: Self, cache_dir: Path) -> None:
+        """Initialize with the directory containing the caches of all Wahlperioden."""
+        self._cache_dir = cache_dir
+
+    def get(self: Self, art: DokArt, pdf: Pdf) -> Cache:
+        """Return the cache of a PDF.
+
+        The location is derived from the URL, e.g. ``.../VT/19/AusschussPr/h/h19-105-bp.pdf`` is cached in ``19/dokument/APr/h/h19-105-bp``.
+
+        Raises:
+            ValueError: If the URL does not look as expected.
+        """
+        parts = pdf.path.parts
+        if ".." in parts or "VT" not in parts or len(relevant_parts := parts[parts.index("VT") + 1 :]) < 3:  # noqa: PLR2004
+            msg = f"Can not derive cache location from URL: {pdf.url}"
+            raise ValueError(msg)
+
+        wahlperiode, _, *name = relevant_parts
+        return Cache(base_dir=self._cache_dir / wahlperiode / _DOKUMENT_SUB_DIR, name=str(Path(art, *name)))

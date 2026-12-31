@@ -1,8 +1,7 @@
 # will be mounted
 .cache
-.errors
 
-# not get needed
+# not needed
 .git
 .jj
 
@@ -18,15 +17,16 @@
 htmlcov
 .coverage
 
-# not necessary to run scrapy
+# not necessary to run the scraper
 .DS_Store
 .pre-commit-config.yaml
 .woodpecker
 .python-version
 .zed
 .gitignore
+.debug
 
 notebooks
+scripts
 tests
-README.md
 LICENSE

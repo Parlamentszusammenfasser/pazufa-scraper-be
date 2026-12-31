@@ -3,10 +3,11 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
 from pazufa_corelib.cache import Value
 
-from pazufa_scraper_be.cache import Cache, Key
-from pazufa_scraper_be.constants import DOK_CACHE_HISTORY_SUB_DIR_PATH
+from pazufa_scraper_be.cache import _HISTORY_SUB_DIR, Cache, DokumentCaches, Key
+from pazufa_scraper_be.pardok import DokArt, Pdf
 
 
 class TestCacheInit:
@@ -183,7 +184,7 @@ class TestReset:
 
         cache.reset()
 
-        history_dir = tmp_path / "test" / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = tmp_path / "test" / _HISTORY_SUB_DIR
         assert history_dir.exists()
         assert history_dir.is_dir()
 
@@ -199,7 +200,7 @@ class TestReset:
         cache.reset()
 
         # Check version directory was created
-        history_dir = tmp_path / "test" / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = tmp_path / "test" / _HISTORY_SUB_DIR
         version_dirs = [d for d in history_dir.iterdir() if d.is_dir()]
         assert len(version_dirs) == 1
 
@@ -219,7 +220,7 @@ class TestReset:
         # Second reset
         cache.reset()
 
-        history_dir = tmp_path / "test" / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = tmp_path / "test" / _HISTORY_SUB_DIR
         version_dirs = sorted([d for d in history_dir.iterdir() if d.is_dir()], key=lambda x: int(x.name))
 
         assert len(version_dirs) == 2
@@ -236,7 +237,7 @@ class TestReset:
             cache.set_model_specific_summary(f"model-{i}", f"Summary {i}")
             cache.reset()
 
-        history_dir = tmp_path / "test" / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = tmp_path / "test" / _HISTORY_SUB_DIR
         version_dirs = sorted([d for d in history_dir.iterdir() if d.is_dir()], key=lambda x: int(x.name))
 
         assert len(version_dirs) == num_resets
@@ -267,10 +268,32 @@ class TestReset:
         cache.reset()
 
         # Check history preserves the content
-        history_dir = tmp_path / "test" / DOK_CACHE_HISTORY_SUB_DIR_PATH
+        history_dir = tmp_path / "test" / _HISTORY_SUB_DIR
         version_dir = history_dir / "1"
 
         # Find the summary file in history
         summary_files = list(version_dir.glob("*SUMMARY*"))
         assert len(summary_files) == 1
         assert summary_files[0].read_text() == test_content
+
+
+class TestDokumentCaches:
+    """Tests for DokumentCaches."""
+
+    @pytest.mark.parametrize(
+        ("art", "path", "expected"),
+        [
+            (DokArt.Drs, "20/DruckSachen/d20-0016.pdf", "20/dokument/Drs/d20-0016"),
+            (DokArt.APr, "19/AusschussPr/h/h19-105-bp.pdf", "19/dokument/APr/h/h19-105-bp"),
+        ],
+    )
+    def test_location_is_derived_from_url(self, tmp_path: Path, art: DokArt, path: str, expected: str) -> None:
+        """Existing caches stay valid, so their results of the LLM can be reused."""
+        cache = DokumentCaches(cache_dir=tmp_path).get(art=art, pdf=Pdf(url=f"https://pardok.example/starweb/adis/citat/VT/{path}"))
+        assert cache.backend.directory == tmp_path / expected
+
+    @pytest.mark.parametrize("path", ["other/d20-0016.pdf", "VT/20/d20-0016.pdf", "VT/20/DruckSachen/../../../x.pdf", "VT/20/a/%2E%2E/%2E%2E/%2E%2E/x.pdf"])
+    def test_unexpected_url_is_rejected(self, tmp_path: Path, path: str) -> None:
+        """An unknown structure or a path leaving the cache directory is an error."""
+        with pytest.raises(ValueError, match="Can not derive cache location"):
+            DokumentCaches(cache_dir=tmp_path).get(art=DokArt.Drs, pdf=Pdf(url=f"https://pardok.example/{path}"))

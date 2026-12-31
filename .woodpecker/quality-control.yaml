@@ -7,12 +7,14 @@ labels:
   pazufa_scope: generic
 
 variables:
-  - &python_image 'ghcr.io/astral-sh/uv:python3.12-trixie-slim'
+  - &python_image 'ghcr.io/astral-sh/uv:python3.15-trixie-slim'
 
 steps:
   setup:
     image: *python_image
     commands:
+      # needed for pazufa-metrics-client, which is not on PyPI
+      - apt-get update && apt-get install -y --no-install-recommends git
       - uv sync --frozen
 
   lint:

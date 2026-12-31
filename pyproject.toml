@@ -3,31 +3,46 @@ name = "pazufa-scraper-be"
 version = "0.0.5"
 description = "A scraper that extracts data about the Abgeordnetenhaus von Berlin and supplies it to the PaZuFa."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 authors = [{ name = "Sebastian Jäger", email = "git@sebastian-jaeger.me" }]
 dependencies = [
-  "litellm[mcp]>=1.106.5",  # TODO: missing 'mcp' caused issue
-  "pazufa-corelib>=0.3.5",
+  "attrs>=22.2",
+  "httpx>=0.28",
+  "litellm>=1.114.0",
+  "pazufa-corelib>=0.3.7",
+  "pazufa-metrics-client",
   "pydantic>=2.13.4",
-  "python-magic>=0.4.27",
-  "scrapy>=2.16.0",
   "xberg>=1.0.0",
 ]
+
+[project.scripts]
+pazufa-scraper-be = "pazufa_scraper_be.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""  # no src directory
 
 [dependency-groups]
 dev = [
   "jupyterlab>=4.5.7",
   "jupyterlab-vim>=4.1.4",
+  "openapi-python-client>=0.30.0",
   "prek>=0.4.3",
   "pytest>=9.0.3",
   "pytest-cov>=7.1.0",
   "ruff>=0.15.15",
   "ty>=1.0.0",
-  "types-lxml>=2026.2.16",
 ]
+
+[tool.uv.sources]
+pazufa-metrics-client = { git = "https://codeberg.org/PaZuFa/pazufa-metrics-client.git", rev = "781701a3ace4cce95179c7929b1307d642846b97" }
 
 [tool.coverage.run]
 source = ["pazufa_scraper_be"]
+omit = ["pazufa_scraper_be/pardok/api_client/*"]
 branch = true
 
 [tool.coverage.report]
@@ -35,7 +50,8 @@ show_missing = true
 
 [tool.ruff]
 line-length = 160
-target-version = "py312"
+target-version = "py315"
+extend-exclude = ["pazufa_scraper_be/pardok/api_client"]  # generated
 fix = true
 
 [tool.ruff.lint]
@@ -53,11 +69,17 @@ ignore = [
   "D104",  # Do not document public packages
   "TD003",  # Allow TODOs without links
   "S101",  # Allow testing methods
+  "TC001",  # Do not require lazy imports for type annotations
+  "TC002",  # See TC001
+  "TC003",  # See TC001
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = [
   "F401",  # Unused imports in __init__ files can make sense
+]
+"scripts/*" = [
+  "INP001",  # not a package
 ]
 "tests/*" = [
   "SLF001",  # allow private member access
@@ -72,5 +94,8 @@ ignore = [
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+[tool.ty.src]
+exclude = ["pazufa_scraper_be/pardok/api_client"]  # generated
+
 [tool.ty.environment]
-python-version = "3.12"
+python-version = "3.15"

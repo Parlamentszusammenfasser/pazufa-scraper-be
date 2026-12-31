@@ -1,6 +1,6 @@
 variables:
   - &buildx_plugin "docker.io/woodpeckerci/plugin-docker-buildx:6"
-  - &python_image "ghcr.io/astral-sh/uv:python3.12-trixie-slim"
+  - &python_image "ghcr.io/astral-sh/uv:python3.15-trixie-slim"
   - &scraper_image "sejaeger/pazufa-scraper-be"
   - &platforms
     - linux/amd64
