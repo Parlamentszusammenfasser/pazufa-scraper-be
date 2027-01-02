@@ -12,7 +12,7 @@ import pazufa_metrics_client
 import pytest
 from prometheus_client import CollectorRegistry
 
-from pazufa_scraper_be import __main__, run, state
+from pazufa_scraper_be import __main__, metrics, run, state
 from pazufa_scraper_be.config import Config
 from pazufa_scraper_be.corrections import CORRECTIONS, DropPosition
 from pazufa_scraper_be.pardok import PardokApiError
@@ -180,13 +180,17 @@ def test__vanished_vorgang_is_reported(world: FakeWorld, tmp_path: Path, caplog:
     assert "[V-2]" in caplog.text
 
 
-def test__unavailable_api_aborts_the_run(world: FakeWorld, tmp_path: Path) -> None:
-    """Nothing is submitted if we do not know the current state."""
-    world.api_status = 403
+def test__failing_api_does_not_change_the_state(world: FakeWorld, tmp_path: Path) -> None:
+    """Nothing is submitted or reported as vanished, and the next run continues as usual."""
+    _run(tmp_path)
+    world.pop_submitted()
 
+    world.api_status = 403
     with pytest.raises(PardokApiError):
         _run(tmp_path)
 
+    world.api_status = 200
+    assert _run(tmp_path).get(VorgangCounter.UNCHANGED) == 2
     assert world.pop_submitted() == []
 
 
@@ -282,16 +286,13 @@ def test__new_processing_version_is_no_change(world: FakeWorld, tmp_path: Path, 
     assert world.pop_submitted() == ["V-1", "V-2"]
 
 
-def test__no_metrics_of_an_aborted_run(world: FakeWorld, tmp_path: Path, pushed: list[CollectorRegistry], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The time of the last success must get old, no matter where the run stops."""
-    world.api_status = 403
-    with pytest.raises(PardokApiError):
-        _run(tmp_path, observability_password="secret")  # noqa: S106
+@pytest.mark.usefixtures("world")
+def test__no_metrics_of_an_aborted_run(tmp_path: Path, pushed: list[CollectorRegistry], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The time of the last success must get old."""
 
     async def _process_vorgaenge(**_: Any) -> None:  # noqa: ANN401
         raise RuntimeError
 
-    world.api_status = 200
     monkeypatch.setattr(run, "process_vorgaenge", _process_vorgaenge)
     with pytest.raises(RuntimeError):
         _run(tmp_path, observability_password="secret")  # noqa: S106
@@ -341,3 +342,32 @@ def test__main(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     monkeypatch.delenv("PAZUFA_PARDOK_API_KEY")
     assert __main__.main([]) == 1
     assert "PAZUFA_PARDOK_API_KEY is not set" in caplog.text
+
+
+@pytest.mark.parametrize("api_status", [308, 403, 404])
+def test__main__pardok_api_fails(
+    world: FakeWorld,
+    tmp_path: Path,
+    pushed: list[CollectorRegistry],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    api_status: int,
+) -> None:
+    """The run has its own exit code. Log and metrics tell that nothing was processed, and the time of the last success does not change."""
+    world.api_status = api_status
+    added: list[CollectorRegistry] = []
+    monkeypatch.setattr(metrics, "pushadd_to_gateway", lambda *_, registry, **__: added.append(registry))
+    config = Config(pardok_api_key="key", api_token="token", cache_dir=tmp_path, observability_username="user", observability_password="secret")  # noqa: S106
+
+    with caplog.at_level(logging.INFO):
+        assert __main__._run(config=config) == 69
+
+    (record,) = [record for record in caplog.records if record.levelno >= logging.WARNING]
+    assert record.message.startswith("Nothing was processed, the next run tries again. PARDOK API request for VorgangDocument failed: ")
+    assert record.exc_info is None
+    assert (world.submitted, pushed) == ([], [])
+
+    (registry,) = added
+    assert set(_get_found(registry).values()) == {0}
+    assert registry.get_sample_value("pazufa_scraper_runtime_seconds", {"entity": ""}) is not None
+    assert registry.get_sample_value("pazufa_scraper_last_success_timestamp_seconds") is None

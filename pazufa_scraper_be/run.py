@@ -17,7 +17,7 @@ from pazufa_scraper_be.corrections import apply_corrections, get_corrections
 from pazufa_scraper_be.http import create_httpx_client
 from pazufa_scraper_be.llm import LLMConnector
 from pazufa_scraper_be.metrics import push_metrics
-from pazufa_scraper_be.pardok import GesetzVorgang, create_pardok_client, load_gesetze
+from pazufa_scraper_be.pardok import GesetzVorgang, PardokApiError, create_pardok_client, load_gesetze
 from pazufa_scraper_be.pipeline import Pipeline, Stats, Step
 from pazufa_scraper_be.pipeline.stats import VorgangCounter
 from pazufa_scraper_be.pipeline.steps import (
@@ -121,7 +121,7 @@ async def run(config: Config) -> Stats:
     """Execute a complete run.
 
     Raises:
-        PardokApiError: If the Vorgänge could not be loaded.
+        PardokApiError: If the Vorgänge could not be loaded. Nothing was processed, but the metrics are pushed.
     """
     started = time.monotonic()
     stats = Stats()
@@ -129,8 +129,13 @@ async def run(config: Config) -> Stats:
         httpx_client = await stack.enter_async_context(create_httpx_client(delay_seconds=_DOWNLOAD_DELAY_SECONDS))
         msg = f"Loading Vorgänge of Wahlperiode {config.wahlperiode} from PARDOK."
         logger.info(msg)
-        async with create_pardok_client(api_key=config.pardok_api_key) as pardok_client:
-            loaded = await load_gesetze(client=pardok_client, wahlperiode=config.wahlperiode)
+        try:
+            async with create_pardok_client(api_key=config.pardok_api_key) as pardok_client:
+                loaded = await load_gesetze(client=pardok_client, wahlperiode=config.wahlperiode)
+
+        except PardokApiError:
+            await push_metrics(config=config, stats=stats, runtime_seconds=time.monotonic() - started, is_success=False)
+            raise
 
         stats.increment(VorgangCounter.TOTAL, by=len(loaded.vorgaenge) + len(loaded.invalid_ids))
         stats.increment(VorgangCounter.DROP_INCORRECT, by=len(loaded.invalid_ids))

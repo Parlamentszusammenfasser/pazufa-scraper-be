@@ -18,13 +18,6 @@ dependencies = [
 [project.scripts]
 pazufa-scraper-be = "pazufa_scraper_be.__main__:main"
 
-[build-system]
-requires = ["uv_build>=0.14.0,<0.15"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-root = ""  # no src directory
-
 [dependency-groups]
 dev = [
   "jupyterlab>=4.5.7",
@@ -37,8 +30,9 @@ dev = [
   "ty>=1.0.0",
 ]
 
-[tool.uv.sources]
-pazufa-metrics-client = { git = "https://codeberg.org/PaZuFa/pazufa-metrics-client.git", rev = "781701a3ace4cce95179c7929b1307d642846b97" }
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
 
 [tool.coverage.run]
 source = ["pazufa_scraper_be"]
@@ -99,3 +93,9 @@ exclude = ["pazufa_scraper_be/pardok/api_client"]  # generated
 
 [tool.ty.environment]
 python-version = "3.15"
+
+[tool.uv.build-backend]
+module-root = ""  # no src directory
+
+[tool.uv.sources]
+pazufa-metrics-client = { git = "https://codeberg.org/PaZuFa/pazufa-metrics-client.git", rev = "781701a3ace4cce95179c7929b1307d642846b97" }
