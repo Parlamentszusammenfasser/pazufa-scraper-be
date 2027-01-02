@@ -5,8 +5,10 @@ import logging
 import time
 import tomllib
 from pathlib import Path
+from typing import Self
 
 from pazufa_metrics_client import PazufaMetricsClient
+from prometheus_client import pushadd_to_gateway
 
 from pazufa_scraper_be.config import Config
 from pazufa_scraper_be.constants import SCRAPER_UUID
@@ -50,34 +52,45 @@ _SUBMITTED_WITH_STATUS_CODE = {
 }
 
 
-async def push_metrics(config: Config, stats: Stats, runtime_seconds: float, connector: LLMConnector | None = None) -> None:
-    """Push the metrics of a complete run. Does nothing without password. A failure is only logged.
+class _MetricsClient(PazufaMetricsClient):
+    def push_add(self: Self) -> None:
+        """Push without deleting metrics that are missing now. ``pushMetrics`` replaces all of them, so the time of the last success would be lost."""
+        pushadd_to_gateway(
+            self._host,
+            job=self._job_name,
+            grouping_key=self._grouping_key(),
+            registry=self._registry,
+            handler=self._pazufa_prometheus_pushgateway_authhandler,
+        )
 
-    Do not call this for an aborted run: the metrics contain the time of the last success.
+
+async def push_metrics(config: Config, stats: Stats, runtime_seconds: float, connector: LLMConnector | None = None, *, is_success: bool = True) -> None:
+    """Push the metrics of a run. Does nothing without password. A failure is only logged.
 
     Args:
         config: Settings of the run.
         stats: Stats of the run.
         runtime_seconds: Duration of the run.
         connector: LLM connector used in the run, if any. It counts tokens and costs.
+        is_success: Whether the run is complete. If not, the time of the last success does not change.
     """
     if config.observability_username is None or config.observability_password is None:
         logger.info("OBSERVABILITY_USERNAME or OBSERVABILITY_PASSWORD is not set. Will not push metrics.")
         return
 
     try:
-        client = build_metrics(config=config, stats=stats, runtime_seconds=runtime_seconds, connector=connector)
-        # NOTE: The client blocks. It logs the result and network errors on its own.
-        await asyncio.to_thread(client.pushMetrics)
+        client = build_metrics(config=config, stats=stats, runtime_seconds=runtime_seconds, connector=connector, is_success=is_success)
+        # NOTE: Both block. The first one logs the result and network errors on its own.
+        await asyncio.to_thread(client.pushMetrics if is_success else client.push_add)
 
     except Exception as error:  # noqa: BLE001
         msg = f"Failed to push metrics: {error!r}"
         logger.warning(msg)
 
 
-def build_metrics(config: Config, stats: Stats, runtime_seconds: float, connector: LLMConnector | None = None) -> PazufaMetricsClient:
+def build_metrics(config: Config, stats: Stats, runtime_seconds: float, connector: LLMConnector | None, *, is_success: bool) -> _MetricsClient:
     """Translate the numbers of a run into metrics, see ``push_metrics`` for the arguments."""
-    client = PazufaMetricsClient(host=config.prometheus_url, username=config.observability_username, password=config.observability_password)
+    client = _MetricsClient(host=config.prometheus_url, username=config.observability_username, password=config.observability_password)
     client.setScraperUUID(str(SCRAPER_UUID)).setParliament(client.PARLIAMENT_BE).setEnvironment(config.environment).setElectionPeriod(config.wahlperiode)
 
     _add_vorgaenge(client=client, stats=stats)
@@ -95,8 +108,10 @@ def build_metrics(config: Config, stats: Stats, runtime_seconds: float, connecto
     client.increaseMetricRuntime(seconds=runtime_seconds)
     client.registerMetric("info", ["version"])
     client.increaseMetric("info", amount=1, labels={"version": _get_version()})
-    client.registerMetric("last_success_timestamp_seconds")
-    client.increaseMetric("last_success_timestamp_seconds", amount=time.time())
+    if is_success:
+        client.registerMetric("last_success_timestamp_seconds")
+        client.increaseMetric("last_success_timestamp_seconds", amount=time.time())
+
     return client
 
 

@@ -23,3 +23,4 @@ Why this scraper is built the way it is. The format is explained in [ADR-0001](0
 | [0017](0017-derive-flags-and-environment-variables-from-config.md) | Derive flags and environment variables from the config | accepted |
 | [0018](0018-look-for-protokolle-that-are-not-linked.md) | Look for Ausschussprotokolle that PARDOK does not link | accepted |
 | [0019](0019-do-not-summarize-protokolle.md) | Do not summarize Protokolle | accepted |
+| [0020](0020-failing-pardok-api-is-no-failure.md) | A failing PARDOK API is no failure of the run | accepted |

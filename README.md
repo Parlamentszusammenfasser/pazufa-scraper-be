@@ -269,9 +269,12 @@ The log also contains the following notices, somebody should have a look at them
 | Correction was not applied | PARDOK changed the data. Remove the correction if the mistake is fixed, and update its status in the list. |
 | Vorgang is not listed as Gesetz anymore | Check whether it has to be removed from the backend by hand. |
 
+If the PARDOK API fails for any reason, e.g. during maintenance, nothing is processed. This is logged as an error, but the exit code is 0 and the
+[metrics](#metrics) are pushed with 0 Vorgänge. The next run tries again.
+
 ### Metrics
 
-With `PAZUFA_OBSERVABILITY_USERNAME` and `PAZUFA_OBSERVABILITY_PASSWORD`, a complete run pushes its numbers with
+With `PAZUFA_OBSERVABILITY_USERNAME` and `PAZUFA_OBSERVABILITY_PASSWORD`, a run pushes its numbers with
 [pazufa-metrics-client](https://codeberg.org/PaZuFa/pazufa-metrics-client). All names start with `pazufa_scraper_`:
 
 | Metric | Labels | Meaning |
@@ -285,10 +288,10 @@ With `PAZUFA_OBSERVABILITY_USERNAME` and `PAZUFA_OBSERVABILITY_PASSWORD`, a comp
 | `llm_cost_usd` | `model` | Costs of all answers, also of those that were invalid and repeated. As reported by the provider, or else calculated with the price list of litellm. 0 if the LLM was not needed. Missing if the costs of an answer are unknown, which is logged. |
 | `runtime_seconds` | | Duration of the run. |
 | `info` | `version` | Always 1. |
-| `last_success_timestamp_seconds` | | End of the last complete run. An aborted run pushes nothing, so an old value means that something is wrong. |
+| `last_success_timestamp_seconds` | | End of the last complete run. It does not change if the PARDOK API fails or the run is aborted, so an old value means that something is wrong. |
 
 Unless stated otherwise, documents are counted once per Position referring to them. The metrics are grouped by Wahlperiode and environment, and each
-push replaces the previous one of its group. The environment is derived from `PAZUFA_API_URL`: `production` for the hosts `pazufa.de` and
+push replaces the previous one of its group. If the PARDOK API fails, only the time of the last success and the metrics of the LLM are kept. The environment is derived from `PAZUFA_API_URL`: `production` for the hosts `pazufa.de` and
 `api.pazufa.de`, and `staging` for `staging.pazufa.de` and `staging.api.pazufa.de`. It is `development` for `localhost`, `127.0.0.1` and
 `host.docker.internal`, or without `PAZUFA_API_TOKEN`. Every other host is `unknown`.
 
