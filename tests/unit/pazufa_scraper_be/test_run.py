@@ -15,6 +15,7 @@ from prometheus_client import CollectorRegistry
 from pazufa_scraper_be import __main__, metrics, run, state
 from pazufa_scraper_be.config import Config
 from pazufa_scraper_be.corrections import CORRECTIONS, DropPosition
+from pazufa_scraper_be.pardok import PardokApiError
 from pazufa_scraper_be.pipeline import Stats
 from pazufa_scraper_be.pipeline.stats import VorgangCounter
 from pazufa_scraper_be.pipeline.steps import extract_text
@@ -185,7 +186,8 @@ def test__failing_api_does_not_change_the_state(world: FakeWorld, tmp_path: Path
     world.pop_submitted()
 
     world.api_status = 403
-    assert _run(tmp_path).as_dict() == {}
+    with pytest.raises(PardokApiError):
+        _run(tmp_path)
 
     world.api_status = 200
     assert _run(tmp_path).get(VorgangCounter.UNCHANGED) == 2
@@ -351,14 +353,14 @@ def test__main__pardok_api_fails(
     caplog: pytest.LogCaptureFixture,
     api_status: int,
 ) -> None:
-    """The run is no failure. Log and metrics tell that nothing was processed, and the time of the last success does not change."""
+    """The run has its own exit code. Log and metrics tell that nothing was processed, and the time of the last success does not change."""
     world.api_status = api_status
     added: list[CollectorRegistry] = []
     monkeypatch.setattr(metrics, "pushadd_to_gateway", lambda *_, registry, **__: added.append(registry))
     config = Config(pardok_api_key="key", api_token="token", cache_dir=tmp_path, observability_username="user", observability_password="secret")  # noqa: S106
 
     with caplog.at_level(logging.INFO):
-        assert __main__._run(config=config) == 0
+        assert __main__._run(config=config) == 69
 
     (record,) = [record for record in caplog.records if record.levelno >= logging.WARNING]
     assert record.message.startswith("Nothing was processed, the next run tries again. PARDOK API request for VorgangDocument failed: ")

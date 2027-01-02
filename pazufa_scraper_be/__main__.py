@@ -6,9 +6,13 @@ from collections.abc import Sequence
 
 from pazufa_scraper_be.config import Config, ConfigError
 from pazufa_scraper_be.loki import ship_logs
+from pazufa_scraper_be.pardok import PardokApiError
 from pazufa_scraper_be.run import run
 
 logger = logging.getLogger("pazufa_scraper_be")
+
+# NOTE: EX_UNAVAILABLE of sysexits.h. ``os`` does not have it on every platform.
+EXIT_CODE_PARDOK_API_FAILED = 69
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -43,6 +47,11 @@ def _configure_logging(level: int) -> None:
 def _run(config: Config) -> int:
     try:
         stats = asyncio.run(run(config=config))
+
+    except PardokApiError as error:
+        msg = f"Nothing was processed, the next run tries again. {error}"
+        logger.error(msg)  # noqa: TRY400
+        return EXIT_CODE_PARDOK_API_FAILED
 
     except Exception as error:
         # NOTE: Has to be logged here, otherwise it is not shipped.

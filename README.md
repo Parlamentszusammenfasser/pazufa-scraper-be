@@ -269,8 +269,8 @@ The log also contains the following notices, somebody should have a look at them
 | Correction was not applied | PARDOK changed the data. Remove the correction if the mistake is fixed, and update its status in the list. |
 | Vorgang is not listed as Gesetz anymore | Check whether it has to be removed from the backend by hand. |
 
-If the PARDOK API fails for any reason, e.g. during maintenance, nothing is processed. This is logged as an error, but the exit code is 0 and the
-[metrics](#metrics) are pushed with 0 Vorgänge. The next run tries again.
+If the PARDOK API fails for any reason, e.g. during maintenance, nothing is processed. This is logged as an error, the
+[metrics](#metrics) are pushed with 0 Vorgänge, and the exit code is 69. The next run tries again. Every other reason to abort a run has exit code 1.
 
 ### Metrics
 

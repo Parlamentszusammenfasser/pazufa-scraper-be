@@ -21,8 +21,9 @@ Prometheus can not collect them itself.
 Chosen option: "Push once at the end with pazufa-metrics-client", because it defines the names shared by all scrapers, and every push replaces the
 previous one.
 
-An aborted run pushes nothing (except if the PARDOK API fails, see [ADR-0020](0020-failing-pardok-api-is-no-failure.md)), so the time of the last success gets old. A failed push is only logged. The costs of the LLM are the ones reported by
-the provider. The price list of litellm is only the fallback, because it does not know our default model. Incomplete costs are not pushed.
+An aborted run pushes nothing (except if the PARDOK API fails, see [ADR-0020](0020-failing-pardok-api-has-its-own-exit-code.md)), so the time of the
+last success gets old. A failed push is only logged. The costs of the LLM are the ones reported by the provider. The price list of litellm is only the
+fallback, because it does not know our default model. Incomplete costs are not pushed.
 
 ### Consequences
 

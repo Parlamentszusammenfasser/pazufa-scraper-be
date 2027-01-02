@@ -118,7 +118,11 @@ async def process_vorgaenge(vorgaenge: list[GesetzVorgang], pipeline: Pipeline, 
 
 
 async def run(config: Config) -> Stats:
-    """Execute a complete run. If the PARDOK API fails, nothing is processed, which is logged and visible in the metrics."""
+    """Execute a complete run.
+
+    Raises:
+        PardokApiError: If the Vorgänge could not be loaded. Nothing was processed, but the metrics are pushed.
+    """
     started = time.monotonic()
     stats = Stats()
     async with AsyncExitStack() as stack:
@@ -129,11 +133,9 @@ async def run(config: Config) -> Stats:
             async with create_pardok_client(api_key=config.pardok_api_key) as pardok_client:
                 loaded = await load_gesetze(client=pardok_client, wahlperiode=config.wahlperiode)
 
-        except PardokApiError as error:
-            msg = f"Nothing was processed, the next run tries again. {error}"
-            logger.error(msg)  # noqa: TRY400
+        except PardokApiError:
             await push_metrics(config=config, stats=stats, runtime_seconds=time.monotonic() - started, is_success=False)
-            return stats
+            raise
 
         stats.increment(VorgangCounter.TOTAL, by=len(loaded.vorgaenge) + len(loaded.invalid_ids))
         stats.increment(VorgangCounter.DROP_INCORRECT, by=len(loaded.invalid_ids))
